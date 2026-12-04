@@ -33,7 +33,7 @@
   "bbg": {
     "url": "https://github.com/vc-teahouse/Baseband-guard.git",
     "ref": "main",
-    "commit": "028ff7fd509e2104596da7cc1ef8e6ce2a0c9082"
+    "commit": "48d9fdea643bcb41d204541400e9d8656b97a54f"
   },
   "bakasu": {
     "url": "https://github.com/Baka-SU/BakaSU.git",
