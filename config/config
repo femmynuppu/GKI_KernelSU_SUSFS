@@ -1,7 +1,7 @@
 # 本文件用于配置 SUSFS 和 SukiSU 仓库的自定义提交
 # ==================== SUSFS 各分支的 commit hash ====================
-# gki-android12-5.10 SUSFS v2.4.0, upstream checked 2026-11-20
-gki-android12-5.10=784ac9e6fd49bb02499b5b60c57ccc9d0c680204
+# gki-android12-5.10 SUSFS v2.4.0, upstream checked 2026-12-13
+gki-android12-5.10=cfa08c385724de6a7c172a0e024b69ca3cd92953
 gki-android13-5.10=d480b312d650601888550529695706f4a112e29e
 gki-android13-5.15=c1d1da42b74771944207ec45aaceff9c57e84985
 gki-android14-5.15=a293ab199ff84b7482d57ece06b4199411cd5c01

@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-11-20",
+  "checked_at": "2026-12-13",
   "anykernel3": {
     "url": "https://github.com/osm0sis/AnyKernel3.git",
     "ref": "master",
@@ -16,7 +16,7 @@
   "susfs": {
     "url": "https://gitlab.com/simonpunk/susfs4ksu.git",
     "ref": "gki-android12-5.10",
-    "commit": "784ac9e6fd49bb02499b5b60c57ccc9d0c680204",
+    "commit": "cfa08c385724de6a7c172a0e024b69ca3cd92953",
     "version": "2.4.0"
   },
   "vpnhide": {
@@ -38,7 +38,7 @@
   "bakasu": {
     "url": "https://github.com/Baka-SU/BakaSU.git",
     "ref": "main",
-    "commit": "548d1dda060ca198823d8808804d01f5209ef4a9"
+    "commit": "ee6f4c6d95aceb355856382e933b796e32df47d1"
   },
   "sukisu_patches": {
     "url": "https://github.com/ShirkNeko/SukiSU_patch.git",
