@@ -14,6 +14,17 @@
 
 </div>
 
+## Project overview / Gambaran proyek
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/gki-build-overview.png">
+  <img width="100%" alt="Android GKI build: Android 12 to 16, GitHub Actions, and AnyKernel3 ZIP." src="assets/gki-build-overview.webp">
+</picture>
+
+Build targets, the workflow, and downloadable artifacts: [read in English](KERNEL-BUILD-OVERVIEW.md#english).
+
+Target build, workflow, dan artefak yang bisa diunduh: [baca dalam bahasa Indonesia](KERNEL-BUILD-OVERVIEW.md#bahasa-indonesia).
+
 ## 📖 Overview
 
 This repository provides an automated CI/CD build pipeline for **Android Generic Kernel Images (GKI)** featuring **BakaSU** (formerly ReSukiSU) and **SUSFS**. It supports all Android GKI versions from **Linux 5.10 up to 6.12**, packaged into universal **AnyKernel3** flashable zip archives.
