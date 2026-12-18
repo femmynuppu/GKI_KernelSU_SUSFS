@@ -25,6 +25,12 @@ Build targets, the workflow, and downloadable artifacts: [read in English](KERNE
 
 Target build, workflow, dan artefak yang bisa diunduh: [baca dalam bahasa Indonesia](KERNEL-BUILD-OVERVIEW.md#bahasa-indonesia).
 
+## KYRO Alpha 11 for Xiaomi 13T
+
+[KYRO](Kyroo/v2/) is an optional KernelSU module for the Xiaomi 13T (`aristotle`). Its WebUI shows live RAM and ZRAM usage, battery temperature and the actual display refresh rate. Install the [KYRO module ZIP](Kyroo/v2/release/KYRO-13T-v2.0.0-alpha.11.zip) separately through KernelSU Manager. The kernel builds do not bundle it.
+
+Di [KYRO Alpha 11](Kyroo/v2/ALPHA11.md), warna angka dan ikon suhu baterai berubah mengikuti sensor. Informasi suhu dan daya tetap tersedia di Monitor. Gunakan penghemat baterai bawaan Xiaomi untuk menggantikan **Hemat otomatis**. [Panduan pemasangan dan kode sumber](Kyroo/v2/README.md).
+
 ## 📖 Overview
 
 This repository provides an automated CI/CD build pipeline for **Android Generic Kernel Images (GKI)** featuring **BakaSU** (formerly ReSukiSU) and **SUSFS**. It supports all Android GKI versions from **Linux 5.10 up to 6.12**, packaged into universal **AnyKernel3** flashable zip archives.
