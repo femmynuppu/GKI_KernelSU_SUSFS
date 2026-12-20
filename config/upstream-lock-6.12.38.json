@@ -33,7 +33,7 @@
   "bakasu": {
     "url": "https://github.com/Baka-SU/BakaSU.git",
     "ref": "main",
-    "commit": "e5445ab1c8b64746736bcd84e1ffa5ec4454faa4",
+    "commit": "fa2d5e6d9b12ad1afea5e3c36463aca3ef6b42cd",
     "setup_sha256": "a2aa30891ea57592abe0e4fb871205a7fdafb0548644d4666a4dd9d30bfce8a4"
   },
   "sukisu_patches": {

@@ -1422,6 +1422,10 @@ jobs:
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           bash "$GITHUB_WORKSPACE/build-helpers/checkout-locked-dependency.sh" bbg "$KERNEL_ROOT/Baseband-guard"
+          if [ "$GKI_61238" = true ]; then
+            # Register another static LSM slot. Otherwise BBG displaces BPF at boot.
+            git -C common apply "$PROFILE/bbg-lsm-count.patch"
+          fi
           BBG_COMMIT=$(git -C "$KERNEL_ROOT/Baseband-guard" rev-parse HEAD)
           bash "$KERNEL_ROOT/Baseband-guard/setup.sh" "$BBG_COMMIT"
           python3 "$GITHUB_WORKSPACE/build-helpers/fix-bbg-host-tools.py" "$KERNEL_ROOT/Baseband-guard/Makefile"
@@ -1727,7 +1731,11 @@ jobs:
               if [ "${{ inputs.kernel_version }}" = "6.12" ]; then
                 LTO_FLAG="--lto=none"
               fi
-              tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
+              STAMP_FLAG=""
+              if [ "$GKI_61238" = true ]; then
+                STAMP_FLAG="--config=stamp"
+              fi
+              tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $STAMP_FLAG $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
               strings ./bazel-bin/common/kernel_aarch64/Image | grep 'Linux version'
             fi
 
@@ -1770,6 +1778,15 @@ jobs:
           VERIFY_ZRAM: ${{ inputs.use_zram }}
         run: |
           python3 "$PROFILE/verify.py" "$KERNEL_ROOT" "$GITHUB_WORKSPACE/build-evidence"
+
+      - name: Boot the complete 6.12.38 profile in an isolated ARM64 guest
+        if: env.GKI_61238 == 'true' && inputs.use_bbg && inputs.use_zram && inputs.add_nomount && inputs.add_vpnhide && inputs.enable_susfs
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-system-arm golang-go
+          export PATH="/usr/bin:$PATH"
+          qemu-system-aarch64 --version
+          go version
+          python3 "$PROFILE/boot/smoke.py" "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Image" "$GITHUB_WORKSPACE/build-evidence/qemu.log"
 
       - name: Upload Verified Build Configuration
         if: inputs.kernel_version == '5.10' || inputs.kernel_version == '5.15' || env.GKI_61238 == 'true'

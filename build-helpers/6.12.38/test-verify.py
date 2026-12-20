@@ -16,7 +16,7 @@ class TestImage(unittest.TestCase):
         self.addCleanup(env.stop)
         self.config = (
             "CONFIG_ARM64=y\nCONFIG_ARM64_4K_PAGES=y\nCONFIG_KSU=y\nCONFIG_IKCONFIG=y\n"
-            'CONFIG_DEFAULT_TCP_CONG="bbr3"\nCONFIG_BBG=y\nCONFIG_LSM="selinux,baseband_guard"\n'
+            'CONFIG_DEFAULT_TCP_CONG="bbr3"\nCONFIG_BBG=y\nCONFIG_BPF_LSM=y\nCONFIG_SECURITY_SELINUX=y\nCONFIG_LSM="selinux,baseband_guard,bpf"\n'
             "CONFIG_KSU_SUSFS=y\nCONFIG_NOMOUNT=y\nCONFIG_VPNHIDE=y\nCONFIG_VPNHIDE_FS_HIDING=y\n"
             'CONFIG_ZRAM_DEF_COMP="lz4kd"\n' +
             (verify.HERE / "bbr.fragment").read_text() +
@@ -30,7 +30,7 @@ class TestImage(unittest.TestCase):
         self.assertEqual(banner.encode(), self.banner)
         self.assertEqual(release, "6.12.38-android16-5-4k")
         self.assertEqual(cfg, self.config)
-        self.assertEqual(len(verify.verify_config(cfg)), 34)
+        self.assertEqual(len(verify.verify_config(cfg)), 36)
 
     def test_missing_requirement(self):
         for line in verify.verify_config(self.config):
@@ -38,7 +38,7 @@ class TestImage(unittest.TestCase):
                 verify.verify_config(self.config.replace(line + "\n", ""))
 
     def test_wrong_lsm_or_defaults(self):
-        for old, new in (("baseband_guard", "baseband_guard_disabled"), ('"bbr3"', '"bbr"'),
+        for old, new in ((",bpf", ""), ("selinux,", ""), ("baseband_guard", "baseband_guard_disabled"), ('"bbr3"', '"bbr"'),
                          ('"lz4kd"', '"lz4"'), ("CONFIG_ZRAM=y", "CONFIG_ZRAM=m")):
             with self.subTest(invalid=new), self.assertRaises(ValueError):
                 verify.verify_config(self.config.replace(old, new))

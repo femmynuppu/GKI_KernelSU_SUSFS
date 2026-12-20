@@ -43,7 +43,7 @@ def verify_config(config):
     required = ["CONFIG_ARM64=y", "CONFIG_ARM64_4K_PAGES=y", "CONFIG_KSU=y",
                 "CONFIG_IKCONFIG=y", 'CONFIG_DEFAULT_TCP_CONG="bbr3"']
     required += (HERE / "bbr.fragment").read_text().splitlines()
-    options = {"SUSFS": ["CONFIG_KSU_SUSFS=y"], "BBG": ["CONFIG_BBG=y"],
+    options = {"SUSFS": ["CONFIG_KSU_SUSFS=y"], "BBG": ["CONFIG_BBG=y", "CONFIG_BPF_LSM=y", "CONFIG_SECURITY_SELINUX=y"],
                "NOMOUNT": ["CONFIG_NOMOUNT=y"],
                "VPNHIDE": ["CONFIG_VPNHIDE=y", "CONFIG_VPNHIDE_FS_HIDING=y"],
                "ZRAM": (HERE / "zram.fragment").read_text().splitlines() +
@@ -55,7 +55,8 @@ def verify_config(config):
     check(not missing, "missing Image options: " + ", ".join(missing))
     if os.environ["VERIFY_BBG"] == "true":
         match = re.search(r'^CONFIG_LSM="([^"]+)"$', config, re.M)
-        check(match and "baseband_guard" in match[1].split(","), "BBG not present in CONFIG_LSM")
+        check(match and {"selinux", "baseband_guard", "bpf"} <= set(match[1].split(",")),
+              "CONFIG_LSM must retain SELinux, Baseband Guard and BPF")
         required.append(match[0])
     return required
 
