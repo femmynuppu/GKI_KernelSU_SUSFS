@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 COMPONENT=${1:?component required}
 DEST=${2:?destination required}
-metadata=$(python3 - "$ROOT/config/upstream-lock.json" "$COMPONENT" <<'PY'
+metadata=$(python3 - "${DEPENDENCY_LOCK:-$ROOT/config/upstream-lock.json}" "$COMPONENT" <<'PY'
 import json, re, sys
 entry = json.load(open(sys.argv[1]))[sys.argv[2]]
 assert re.fullmatch(r'[0-9a-f]{40}', entry['commit'])

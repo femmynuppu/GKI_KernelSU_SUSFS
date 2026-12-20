@@ -1,4 +1,5 @@
 name: GKI Kernel Build - Custom
+run-name: Custom GKI · ${{ inputs.android_version }} · ${{ inputs.kernel_version }}.${{ inputs.sub_level }} · ${{ inputs.os_patch_level }}
 
 # Adapt to Node.js 24
 env:

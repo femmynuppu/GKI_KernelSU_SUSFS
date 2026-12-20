@@ -14,6 +14,20 @@
 
 </div>
 
+## Build Android 16 GKI 6.12.38
+
+[**Run the full 6.12.38 KMI Bypass workflow**](https://github.com/femmynuppu/GKI_KernelSU_SUSFS/actions/workflows/manual-6.12.38.yml) · [Manual build guide](docs/MANUAL-BUILD.md) · [Pinned sources](config/upstream-lock-6.12.38.json)
+
+Choose **Run workflow** on `main` to build one ARM64, **4 KiB**, `android16-5` kernel. If you use a fork, open **Actions** in your fork or run this command from its clone with Python 3 and an authenticated GitHub CLI.
+
+```sh
+python3 scripts/build-manual.py --download ./out
+```
+
+The run summary lists the actual kernel release, components, module and boot tests, warnings and SHA-256 checksums in English. Download **AnyKernel3** for the installer. **Specifications** contains the report, and **BuildEvidence** contains detailed verification data when available.
+
+> This development profile relaxes KMI export restrictions. Verify the target ROM, KMI and page size before installation. No phone is flashed by the workflow.
+
 ## Project overview / Gambaran proyek
 
 <picture>
@@ -33,21 +47,15 @@ Di [KYRO Alpha 11](Kyroo/v2/ALPHA11.md), warna angka dan ikon suhu baterai berub
 
 ## 📖 Overview
 
-This repository provides an automated CI/CD build pipeline for **Android Generic Kernel Images (GKI)** featuring **BakaSU** (formerly ReSukiSU) and **SUSFS**. It supports all Android GKI versions from **Linux 5.10 up to 6.12**, packaged into universal **AnyKernel3** flashable zip archives.
+This repository provides an automated CI/CD build pipeline for **Android Generic Kernel Images (GKI)** featuring **BakaSU** (formerly ReSukiSU) and **SUSFS**. It supports all Android GKI versions from **Linux 5.10 up to 6.12**, packaged as **AnyKernel3** ZIP archives.
 
 ---
 
-## ⚡ Core Features
+## Full 6.12.38 profile
 
-* **BakaSU Root Solution**: Full integration of [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) (downstream KernelSU fork with native SUSFS support).
-* **SUSFS Root Hiding**: Kernel-level inline hooks for stealth root hiding (`sus_path`, `sus_mount`, `sus_kstat`, `sus_map`, `open_redirect`, and uname spoofing).
-* **NoMount VFS (v2.1.0)**: Mountless path redirection, virtual file injection, and whiteout hiding without triggering Android VFS mountpoint inspection or peer group gap detection. Operates cleanly via dynamic VFS structure hijacking.
-* **TCP BBR Default**: TCP congestion control configured to BBR by default with FQ pacing (`CONFIG_DEFAULT_BBR=y`).
-* **ZRAM LZ4KD Compression**: High-efficiency, low-latency ZRAM decompression algorithm (`CONFIG_ZRAM_DEF_COMP_LZ4KD=y`) for optimized memory throughput.
-* **Baseband Guard (BBG)**: Partition protection hooks preventing malicious scripts or rogue apps from wiping critical NVRAM/EFS/radio partitions.
-* **Hardware & Camera Stability**: Includes backported `rt_mutex` fixes (CVE-2026-43499) preventing kernel panics on vendor camera ISP drivers.
-* **Multi-Manager Support**: Built-in driver support allowing control via BakaSU Manager, KOWSU, or SukiSU-Ultra managers.
-* **Uname & Timestamp Spoofing**: Complete camouflage of `uname -r`, `uname -v`, and build timestamps to match official stock factory kernels.
+The [manual workflow](.github/workflows/manual-6.12.38.yml) selects BakaSU, SUSFS, NoMount, VPNHide, Baseband Guard, BBRv3 and ZRAM with LZ4KD as the default. It runs two ARM64 QEMU tests, one for 27 reference modules and one for the kernel features. The guest uses simulated hardware. The [run report](build-helpers/build-report.py) separates requested settings, compiled options and test outcomes.
+
+Other targets can have different defaults. Check their workflow and the report attached to the specific run.
 
 ---
 
@@ -59,24 +67,13 @@ This repository provides an automated CI/CD build pipeline for **Android Generic
 | **Android 13** | 5.15 | 41 – 178, LTS | Classic Clang + `build.sh` |
 | **Android 14** | 6.1 | 25 – 176, LTS | Google Bazel / Kleaf |
 | **Android 15** | 6.6 | 17 – 107, LTS | Google Bazel / Kleaf |
-| **Android 16** | 6.12 | 0 – 38, LTS | Google Bazel / Kleaf |
+| **Android 16** | 6.12 | 23, 30, 38, 58, LTS | Google Bazel / Kleaf |
 
-> **Universal GKI Notice:** These kernels conform to Google's official GKI specification and boot on any Android device with a matching major Linux kernel version.
+The [preset table](KERNEL-BUILD-OVERVIEW.md#build-targets) links to the exact target lists. A matching Linux series alone cannot establish device compatibility.
 
----
+## Other build targets
 
-## 🚀 How to Build
-
-1. Go to the **[Actions](../../actions)** tab in this repository.
-2. Select **`Android 内核构建-自定义` (Custom Kernel Build)** or individual kernel workflows.
-3. Click **Run workflow**, configure your parameters:
-   * **Android Version**: `android12`, `android13`, `android14`, `android15`, `android16`
-   * **Kernel Version**: `5.10`, `5.15`, `6.1`, `6.6`, `6.12`
-   * **Sublevel**: e.g., `236` (for 5.10) or `118` (for 6.1)
-   * **Security Patch Level**: e.g., `2025-05`
-   * **Custom Version / Spoofing**: (Optional) Provide stock release name and build date
-   * **Feature Toggles**: Enable/disable NoMount, BBG, ZRAM, or SUSFS as desired.
-4. When the build finishes, download the flashable `AnyKernel3.zip` artifact from the run summary page.
+Use [GKI Kernel Build - Custom](.github/workflows/kernel-custom.yml) to select another target. The [manual build guide](docs/MANUAL-BUILD.md) covers forks, CLI input files, downloads, checksums and interpreting a failed run. The Android family workflows run a matrix of builds.
 
 ---
 
@@ -84,7 +81,7 @@ This repository provides an automated CI/CD build pipeline for **Android Generic
 
 ### 1. Droidspaces Container Support (Experimental)
 Supports running chroot/containerized Linux distributions (systemd, OpenRC) on Android via [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) patches:
-* `off`: Disabled (default)
+* `off` disables Droidspaces and is the setting in the full 6.12.38 workflow.
 * `678`: Slot 6/7/8 patch (recommended for most devices)
 * `123`: Slot 1/2/3 patch (alternative)
 * `345`: Slot 3/4/5 patch (alternative)

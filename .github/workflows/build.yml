@@ -5,7 +5,7 @@
 # 通过 workflow_call 被其他工作流调用，不直接手动触发
 # ========================================
 
-name: 内核构建流程
+name: Build and verify GKI
 
 # 适配 Node.js 24
 env:
@@ -119,33 +119,32 @@ jobs:
     steps:
       # ==================== Build Configuration Summary ====================
       - name: Build Configuration Summary
+        id: configuration
+        env:
+          REQUEST: ${{ toJSON(inputs) }}
         run: |
-          echo "========================================"
-          echo "       GKI Kernel Build Configuration"
-          echo "========================================"
-          echo "Android Version  : ${{ inputs.android_version }}"
-          echo "Kernel Version   : ${{ inputs.kernel_version }}"
-          echo "Sublevel         : ${{ inputs.sub_level }}"
-          echo "Patch Level      : ${{ inputs.os_patch_level }}"
-          echo "KSU Variant      : ${{ inputs.ksu_variant }}"
-          echo "KSU Branch       : ${{ inputs.ksu_branch }}"
-          echo "Build Time       : ${{ inputs.build_time }}"
-          echo "SUSFS Enabled    : ${{ inputs.enable_susfs }}"
-          echo "ZRAM Enabled     : ${{ inputs.use_zram }}"
-          echo "BBG Enabled      : ${{ inputs.use_bbg }}"
-          echo "Re-Kernel        : ${{ inputs.use_rekernel }}"
-          echo "Droidspaces      : ${{ inputs.droidspaces }}"
-          echo "NTSync           : ${{ inputs.droidspaces_ntsync }}"
-          echo "ZeroMount        : ${{ inputs.add_zeromount }}"
-          echo "SELinux Evasion  : ${{ inputs.add_selinux_evasion }}"
-          echo "NoMount VFS      : ${{ inputs.add_nomount }}"
-          echo "VPNHide          : ${{ inputs.add_vpnhide }}"
-          echo "Ghostlock        : ${{ inputs.add_ghostlock }}"
-          echo "Stock Defconfig  : Auto-detect config/stock_defconfig"
-          echo "========================================"
+          echo "BUILD_STARTED=$(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import json, os, re
+          inputs = json.loads(os.environ["REQUEST"])
+          # These fields become paths, artifact names and source refs.
+          patterns = {
+              "android_version": r"android[0-9]+", "kernel_version": r"[0-9]+[.][0-9]+",
+              "sub_level": r"[0-9]+|X", "os_patch_level": r"[0-9]{4}-[0-9]{2}|lts",
+              "ksu_variant": r"[A-Za-z0-9_.-]+", "ksu_branch": r"(?:-s )?[A-Za-z0-9_./+-]*",
+              "use_kpm": r"[A-Za-z0-9_.-]*", "droidspaces": r"off|on|678|123|345",
+          }
+          for key, pattern in patterns.items():
+              if not re.fullmatch(pattern, inputs.get(key, "")):
+                  raise SystemExit(f"Invalid build field {key}")
+          if any(c in inputs.get("build_time", "") for c in "\r\n"):
+              raise SystemExit("Expected a single build timestamp")
+          print(json.dumps(inputs, indent=2))
+          PY
 
       # ==================== Clean Disk Space ====================
       - name: Clean Disk Space
+        id: disk_space
         uses: endersonmenezes/free-disk-space@v3
         with:
           remove_android: true
@@ -162,13 +161,16 @@ jobs:
 
       # ==================== Checkout Repository ====================
       - name: Checkout Repository
+        id: checkout
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
       - name: Select the Android 16 6.12.38 lock
+        id: profile
         if: env.GKI_61238 == 'true'
         run: |
+          cp config/upstream-lock.json "$RUNNER_TEMP/gki-default-lock.json"
           cp config/upstream-lock-6.12.38.json config/upstream-lock.json
           echo "PROFILE=$GITHUB_WORKSPACE/build-helpers/6.12.38" >> "$GITHUB_ENV"
           echo "LOCK=$GITHUB_WORKSPACE/config/upstream-lock.json" >> "$GITHUB_ENV"
@@ -181,6 +183,7 @@ jobs:
 
       # ==================== Initialize Build Environment ====================
       - name: Initialize Build Environment
+        id: initialize
         run: |
           CONFIG="${{ inputs.android_version }}-${{ inputs.kernel_version }}-${{ inputs.sub_level }}"
           KERNEL_ROOT="$GITHUB_WORKSPACE/$CONFIG"
@@ -210,6 +213,7 @@ jobs:
 
       # ==================== Display Configuration Info ====================
       - name: Display Configuration Info
+        id: show_config
         run: |
           CONFIG_FILE="$GITHUB_WORKSPACE/config/config"
           if [ -f "$CONFIG_FILE" ]; then
@@ -219,12 +223,14 @@ jobs:
 
       # ==================== Install Build Dependencies ====================
       - name: Install Build Dependencies
+        id: dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ccache python3 git curl build-essential libssl-dev bison flex libelf-dev dwarves
 
       # ==================== Configure ccache ====================
       - name: Configure ccache
+        id: ccache
         run: |
           mkdir -p ~/.cache/bazel
           ccache --version
@@ -234,6 +240,7 @@ jobs:
 
       # ==================== Restore ccache Cache ====================
       - name: Restore ccache Cache
+        id: cache_restore
         uses: actions/cache@v5
         with:
           path: ~/.ccache
@@ -254,6 +261,7 @@ jobs:
 
       # ==================== Download Toolchain ====================
       - name: Download Toolchain
+        id: toolchain
         if: env.GKI_61238 != 'true' && steps.cache-toolchain.outputs.cache-hit != 'true'
         run: |
           AOSP_MIRROR=https://android.googlesource.com
@@ -263,18 +271,21 @@ jobs:
 
       # ==================== Generate Signing Key ====================
       - name: Generate Signing Key
+        id: signing_key
         if: env.GKI_61238 != 'true'
         run: |
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 > $BOOT_SIGN_KEY_PATH
 
       # ==================== Configure Git ====================
       - name: Configure Git
+        id: git_config
         run: |
           git config --global user.name "BuildBot"
           git config --global user.email "BuildGkiKernel@gmail.com"
 
       # ==================== Clone Dependencies ====================
       - name: Clone Dependencies
+        id: sources_checkout
         run: |
           SUSFS_BRANCH="gki-${{ inputs.android_version }}-${{ inputs.kernel_version }}"
 
@@ -284,6 +295,7 @@ jobs:
             cp "$GITHUB_WORKSPACE/build-helpers/anykernel.sh" AnyKernel3/anykernel.sh
           fi
           python3 "$GITHUB_WORKSPACE/build-helpers/test-anykernel-installer.py" AnyKernel3
+          echo "AK3_REVISION=$(git -C AnyKernel3 rev-parse HEAD)" >> "$GITHUB_ENV"
           rm -rf AnyKernel3/.git
 
           echo "克隆 SUSFS (分支: $SUSFS_BRANCH)..."
@@ -334,11 +346,13 @@ jobs:
           fi
 
       - name: Verify 27 original Google radio modules for the Android 16 KMI 5 test
+        id: radio_sources
         if: env.GKI_61238 == 'true'
         run: python3 -B "$PROFILE/boot/radio.py" fetch "$RADIO_MODULES"
 
       # ==================== Sync Android Kernel Source ====================
       - name: Sync Android Kernel Source
+        id: sources
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           # Clone GCC toolchain (for 5.x kernels)
@@ -375,6 +389,7 @@ jobs:
 
       # ==================== Apply Stock Defconfig Camouflage ====================
       - name: Apply Stock Defconfig Camouflage
+        id: stock_config
         run: |
           STOCK_SRC="$GITHUB_WORKSPACE/config/stock_defconfig"
           STOCK_DST="$KERNEL_ROOT/common/arch/arm64/configs/stock_defconfig"
@@ -423,6 +438,7 @@ jobs:
 
       # ==================== Extract Actual Sublevel ====================
       - name: Extract Actual Sublevel
+        id: sublevel
         run: |
           ACTUAL_SUBLEVEL="${{ inputs.sub_level }}"
           if [[ -f "$KERNEL_ROOT/common/Makefile" ]]; then
@@ -434,6 +450,7 @@ jobs:
 
       # ==================== Fix glibc 2.38 Compatibility ====================
       - name: Fix glibc 2.38 Compatibility
+        id: glibc
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
           RAW_SUB="$ACTUAL_SUBLEVEL"
@@ -463,6 +480,7 @@ jobs:
 
       # ==================== Add OnePlus 8E Processor Support ====================
       - name: Add OnePlus 8E Processor Support
+        id: oneplus
         if: inputs.supp_op
         working-directory: ${{ env.KERNEL_ROOT }}/common/drivers
         run: |
@@ -476,6 +494,10 @@ jobs:
         env:
           branch_input: ${{ inputs.ksu_branch }}
         run: |
+          # The Android 16 matrix passes "main". This target always uses its reviewed pin.
+          if [ "$GKI_61238" = true ] && [ "$branch_input" = main ]; then
+            branch_input=""
+          fi
           if [ -n "$branch_input" ]; then
             BRANCH="${branch_input#-s }"
             echo "Using custom branch/commit: $BRANCH"
@@ -488,6 +510,7 @@ jobs:
 
       # ==================== Integrate KernelSU (BakaSU) ====================
       - name: Integrate KernelSU (BakaSU)
+        id: integrate_ksu
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           echo "Integrating BakaSU (Variant: ${{ inputs.ksu_variant }})..."
@@ -508,6 +531,11 @@ jobs:
             exit 1
           fi
           if [ -d "KernelSU/.git" ]; then
+            # Only record this calculation for the pinned Kbuild formula and a full checkout.
+            if grep -Fq 'expr 30000 + $(KSU_LOCAL_VERSION) + 700' KernelSU/kernel/Kbuild &&
+               [ "$(git -C KernelSU rev-parse --is-shallow-repository)" = false ]; then
+              echo "KSU_VERSION_CODE=$((30700 + $(git -C KernelSU rev-list --count HEAD)))" >> "$GITHUB_ENV"
+            fi
             KSU_LATEST_COMMIT_DATE=$(git -C KernelSU log -1 --date=format:'%Y-%m-%d %H:%M:%S %z' --format='%cd')
             echo "KSU_LATEST_COMMIT_DATE=$KSU_LATEST_COMMIT_DATE" >> $GITHUB_ENV
             echo "KSU latest commit date: $KSU_LATEST_COMMIT_DATE"
@@ -517,6 +545,7 @@ jobs:
 
       # ==================== Pre-check Merge Conflict Markers ====================
       - name: Pre-check Merge Conflict Markers
+        id: conflict_check
         if: always()
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
@@ -532,6 +561,7 @@ jobs:
 
       # ==================== Apply SUSFS Patches ====================
       - name: Apply SUSFS Patches
+        id: susfs
         if: inputs.enable_susfs
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
@@ -811,6 +841,7 @@ jobs:
 
       # ==================== Apply ZeroMount VFS (anchor-based) ====================
       - name: Inject ZeroMount VFS Hooks
+        id: zeromount
         if: inputs.add_zeromount && inputs.enable_susfs
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -983,6 +1014,7 @@ jobs:
 
       # ==================== Apply SELinux Evasion Hooks (anchor-based) ====================
       - name: Inject SELinux Evasion Hooks
+        id: selinux_patch
         if: inputs.add_selinux_evasion && inputs.enable_susfs
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1056,6 +1088,7 @@ jobs:
 
       # ==================== SUSFS Compatibility Fixes ====================
       - name: Run SUSFS Compatibility Fixes
+        id: susfs_compat
         if: inputs.enable_susfs
         run: |
           FIX_SCRIPT="${{ github.workspace }}/build-helpers/fix-susfs-compat.sh"
@@ -1068,6 +1101,7 @@ jobs:
       # ==================== Inject NoMount VFS ====================
       # Use the pinned source checkout when this profile specifies one.
       - name: Inject NoMount VFS Hooks
+        id: nomount
         if: inputs.add_nomount
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1077,6 +1111,7 @@ jobs:
 
       # ==================== Apply Ghostlock Mitigations (CVE-2026-43499 & CVE-2026-53163) ====================
       - name: Apply Ghostlock Mitigations (CVE-2026-43499 & CVE-2026-53163)
+        id: ghostlock
         if: inputs.add_ghostlock
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1088,22 +1123,29 @@ jobs:
 
       # ==================== Inject VPNHide In-Tree Backend ====================
       - name: Inject VPNHide Hooks
+        id: vpnhide
         if: inputs.add_vpnhide
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
           bash "${{ github.workspace }}/build-helpers/inject-vpnhide.sh" "$PWD" "${{ inputs.android_version }}-${{ inputs.kernel_version }}" "$DEFCONFIG"
       - name: Clone Droidspaces Patches
+        id: droidspaces_sources
         if: inputs.droidspaces != 'off'
         run: |
+          if [ "$GKI_61238" = true ]; then
+            export DEPENDENCY_LOCK="$RUNNER_TEMP/gki-default-lock.json"
+          fi
           bash "$GITHUB_WORKSPACE/build-helpers/checkout-locked-dependency.sh" droidspaces /tmp/Droidspaces-OSS
           echo "DROIDSPACES_PATCHES=/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI" >> $GITHUB_ENV
 
       # ==================== Backup Original defconfig ====================
       - name: Backup Original defconfig
+        id: defconfig_backup
         if: env.GKI_61238 != 'true'
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
       - name: Integrate Droidspaces Support
+        id: droidspaces
         if: inputs.droidspaces != 'off'
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1223,6 +1265,7 @@ jobs:
           fi
 
       - name: Inject NTSync Kernel Config
+        id: ntsync
         if: inputs.droidspaces != 'off' && inputs.droidspaces_ntsync
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1276,6 +1319,7 @@ jobs:
           echo "=== NTSync patch injection complete ==="
 
       - name: Apply Unicode Bypass Fixes
+        id: unicode
         if: inputs.enable_susfs
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1287,6 +1331,7 @@ jobs:
 
       # ==================== Upgrade LZ4 & Apply LZ4KD/LZ4K_OPLUS Patches ====================
       - name: Configure ZRAM LZ4 Patch Stack
+        id: zram_sources
         if: inputs.use_zram
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1323,6 +1368,7 @@ jobs:
 
       # ==================== Fix 6.6 WiFi/BT Compatibility (Samsung + Xiaomi) ====================
       - name: Fix 6.6 WiFi/BT Compatibility (Samsung + Xiaomi)
+        id: wifi_66
         if: inputs.kernel_version == '6.6'
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
@@ -1376,6 +1422,7 @@ jobs:
       # ==================== Configure ZRAM Options ====================
       # 启用各种 ZRAM 压缩算法
       - name: Configure ZRAM Options
+        id: zram
         if: inputs.use_zram
         run: |
           CONFIG_FILE="$DEFCONFIG"
@@ -1426,6 +1473,7 @@ jobs:
       # ==================== Apply Baseband Guard (BBG) Patch ====================
       # BBG (Baseband Guard) 防止基带格式化攻击
       - name: Apply Baseband Guard (BBG) Patch
+        id: bbg
         if: inputs.use_bbg
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
@@ -1449,6 +1497,7 @@ jobs:
       # ==================== Apply Re-Kernel Driver ====================
       # Re-Kernel 通过 GKI Vendor Hooks 提供内核级保护功能
       - name: Apply Re-Kernel Driver
+        id: rekernel
         if: inputs.use_rekernel
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
@@ -1510,6 +1559,7 @@ jobs:
 
       # ==================== Configure Kernel Options ====================
       - name: Configure Kernel Options
+        id: kernel_options
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           cat >> "$DEFCONFIG" << 'EOF'
@@ -1551,6 +1601,7 @@ jobs:
 
       # ==================== Configure TCP BBR ====================
       - name: Configure TCP BBR
+        id: bbr
         run: |
           if [ "$GKI_61238" = true ]; then
             cd "$KERNEL_ROOT/common"
@@ -1583,6 +1634,7 @@ jobs:
 
       # ==================== Configure SUSFS Options ====================
       - name: Configure SUSFS Options
+        id: susfs_options
         if: inputs.enable_susfs
         run: |
           cat >> "$DEFCONFIG" << 'EOF'
@@ -1600,6 +1652,9 @@ jobs:
 
       # ==================== Configure Kernel Release Name ====================
       - name: Configure Kernel Release Name
+        id: release_name
+        env:
+          RELEASE_INPUT: ${{ inputs.version }}
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           if [ "$GKI_61238" = true ]; then
@@ -1619,8 +1674,8 @@ jobs:
           fi
 
           # 配置内核名称
-          if [ -n "${{ inputs.version }}" ]; then
-            bash "$GITHUB_WORKSPACE/build-helpers/spoof-kernel-version.sh" "$KERNEL_ROOT/common" "${{ inputs.version }}"
+          if [ -n "$RELEASE_INPUT" ]; then
+            bash "$GITHUB_WORKSPACE/build-helpers/spoof-kernel-version.sh" "$KERNEL_ROOT/common" "$RELEASE_INPUT"
           elif [ ! -f "build/build.sh" ]; then
             cd ./common
             BID="ab$((RANDOM % 90000000 + 10000000))"
@@ -1648,10 +1703,12 @@ jobs:
 
       # ==================== Set Custom Build Timestamp ====================
       - name: Set Custom Build Timestamp
+        id: timestamp
+        env:
+          INPUT_TIME: ${{ inputs.build_time }}
         shell: bash
         run: |
           # 读取输入：输入 N/n 或留空时，使用当前 UTC 时间
-          INPUT_TIME="${{ inputs.build_time }}"
           if [[ -n "$INPUT_TIME" && "$INPUT_TIME" != "N" && "$INPUT_TIME" != "n" ]]; then
             DATESTR="$INPUT_TIME"
           else
@@ -1683,12 +1740,14 @@ jobs:
           fi
 
       - name: Require Zero Patch Rejects Before Compilation
+        id: precheck
         run: |
           python3 "$GITHUB_WORKSPACE/build-helpers/check-patch-rejects.py" \
             "$KERNEL_ROOT" "$GITHUB_WORKSPACE/build-evidence/patch-status.json" pre-compile
 
       # ==================== Compile Kernel ====================
       - name: Compile Kernel
+        id: compile
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 65
@@ -1714,6 +1773,8 @@ jobs:
 
             if [ -f "build/build.sh" ]; then
               # 5.x 内核使用传统构建脚本
+              echo "BUILD_ENGINE=build.sh" >> "$GITHUB_ENV"
+              echo "BUILD_FLAGS=LTO=thin BUILD_CONFIG=common/build.config.gki.aarch64" >> "$GITHUB_ENV"
               LTO=thin BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh CC="/usr/bin/ccache clang" || exit 1
               strings "out/${{ inputs.android_version }}-${{ inputs.kernel_version }}/dist/Image" | grep 'Linux version'
             else
@@ -1747,6 +1808,8 @@ jobs:
               if [ "$GKI_61238" = true ]; then
                 PROFILE_FLAGS="--config=stamp --notrim --nokmi_symbol_list_strict_mode"
               fi
+              echo "BUILD_ENGINE=Bazel / Kleaf" >> "$GITHUB_ENV"
+              echo "BUILD_FLAGS=--config=fast $PROFILE_FLAGS $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist" >> "$GITHUB_ENV"
               tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $PROFILE_FLAGS $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
               strings ./bazel-bin/common/kernel_aarch64/Image | grep 'Linux version'
             fi
@@ -1759,11 +1822,13 @@ jobs:
             echo "如果日期不同或相差过远则补丁失效、编译失败"
 
       - name: Require Zero Patch Rejects Before Publishing
+        id: postcheck
         run: |
           python3 "$GITHUB_WORKSPACE/build-helpers/check-patch-rejects.py" \
             "$KERNEL_ROOT" "$GITHUB_WORKSPACE/build-evidence/patch-status.json" post-compile
 
       - name: Verify Compiled Kernel Features and Identity
+        id: legacy_check
         if: inputs.kernel_version == '5.10' || inputs.kernel_version == '5.15'
         env:
           REQUESTED_RELEASE: ${{ inputs.version }}
@@ -1781,6 +1846,7 @@ jobs:
             "$GITHUB_WORKSPACE/build-evidence"
 
       - name: Verify Android 16 6.12.38 Image and pinned components
+        id: kmi_check
         if: env.GKI_61238 == 'true'
         env:
           VERIFY_SUSFS: ${{ inputs.enable_susfs }}
@@ -1795,6 +1861,7 @@ jobs:
           python3 -B "$PROFILE/boot/radio.py" compare "$RADIO_MODULES" "$evidence/Module.symvers" "$evidence/kmi-comparison.json"
 
       - name: Test unmodified Wi-Fi, Bluetooth and NFC modules under ARM64 QEMU
+        id: radio_check
         if: env.GKI_61238 == 'true'
         run: |
           sudo apt-get install -y --no-install-recommends qemu-system-arm golang-go
@@ -1804,12 +1871,14 @@ jobs:
           python3 -B "$PROFILE/boot/smoke.py" "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Image" "$GITHUB_WORKSPACE/build-evidence/radio-qemu.log" "$RADIO_MODULES"
 
       - name: Boot the complete 6.12.38 profile in an isolated ARM64 guest
+        id: boot_check
         if: env.GKI_61238 == 'true' && inputs.use_bbg && inputs.use_zram && inputs.add_nomount && inputs.add_vpnhide && inputs.enable_susfs
         run: |
           export PATH="/usr/bin:$PATH"
           python3 -B "$PROFILE/boot/smoke.py" "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Image" "$GITHUB_WORKSPACE/build-evidence/qemu.log"
 
       - name: Upload Verified Build Configuration
+        id: evidence
         if: inputs.kernel_version == '5.10' || inputs.kernel_version == '5.15' || env.GKI_61238 == 'true'
         uses: actions/upload-artifact@v6
         with:
@@ -1819,6 +1888,7 @@ jobs:
 
       # ==================== Prepare Boot Images ====================
       - name: Prepare Boot Images
+        id: images
         run: |
           mkdir -p bootimgs
 
@@ -1839,6 +1909,7 @@ jobs:
       # into the downloadable zip, so the downloaded artifact IS the flashable
       # AnyKernel3 zip — no double extraction needed.
       - name: Prepare AnyKernel3 Package
+        id: package
         run: |
           cd $ANYKERNEL3
           ZIP_NAME="${{ inputs.android_version }}-${{ inputs.kernel_version }}.${{ inputs.sub_level }}-${{ inputs.os_patch_level }}-AnyKernel3.zip"
@@ -1852,7 +1923,8 @@ jobs:
 
       # ==================== Collect Patch Rejects ====================
       - name: Collect Patch Rejects (.rej)
-        if: always()
+        id: collect_rejects
+        if: always() && steps.sources.outcome == 'success'
         run: |
           REJECTS_DIR="$GITHUB_WORKSPACE/patch-rejects"
           mkdir -p "$REJECTS_DIR"
@@ -1882,6 +1954,7 @@ jobs:
       # produces a single downloadable .zip whose contents are exactly the
       # AnyKernel3 flashable tree, so it flashes without an extra extract.
       - name: Upload Kernel Artifacts
+        id: installer
         uses: actions/upload-artifact@v6
         with:
           name: ${{ inputs.ksu_variant }}_kernel-${{ env.CONFIG }}${{ env.KMI_SUFFIX }}-AnyKernel3
@@ -1891,6 +1964,7 @@ jobs:
 
       # ==================== Upload Patch Rejects ====================
       - name: Upload Patch Rejects
+        id: rejects
         if: always() && env.REJ_COUNT > 0
         uses: actions/upload-artifact@v6
         with:
@@ -1898,3 +1972,34 @@ jobs:
           path: patch-rejects/
           if-no-files-found: ignore
           compression-level: 9
+
+      - name: Publish English build specifications
+        id: specifications
+        if: always()
+        env:
+          BUILD_STATUS: ${{ job.status }}
+          REPORT_INPUTS: ${{ toJSON(inputs) }}
+          REPORT_STEPS: ${{ toJSON(steps) }}
+        run: |
+          if [ ! -f build-helpers/build-report.py ]; then
+            echo "## GKI build stopped before the report generator was available" >> "$GITHUB_STEP_SUMMARY"
+            echo "No kernel was published. See the failed step in the job log." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          python3 -B build-helpers/build-report.py
+
+      - name: Upload Markdown and JSON specifications
+        id: report_archive
+        if: always() && steps.specifications.outcome == 'success'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Specifications-${{ inputs.android_version }}-${{ inputs.kernel_version }}.${{ inputs.sub_level }}-${{ inputs.os_patch_level }}${{ env.KMI_SUFFIX }}-attempt-${{ github.run_attempt }}
+          path: build-specifications/
+          if-no-files-found: error
+
+      - name: Link downloadable build specifications
+        if: always() && steps.report_archive.outcome == 'success'
+        env:
+          REPORT_URL: ${{ steps.report_archive.outputs.artifact-url }}
+        run: |
+          printf '[Download build specifications (Markdown and JSON)](%s)\n' "$REPORT_URL" >> "$GITHUB_STEP_SUMMARY"
