@@ -8,7 +8,7 @@ set -u
 KERNEL_DIR="${1:?usage: inject-vpnhide.sh <kernel_root> <kmi> <defconfig_path>}"
 KMI="${2:?usage: inject-vpnhide.sh <kernel_root> <kmi> <defconfig_path>}"
 DEFCONFIG="${3:?usage: inject-vpnhide.sh <kernel_root> <kmi> <defconfig_path>}"
-SRC_DIR="$(cd "$(dirname "$0")/../src/vpnhide" && pwd)"
+SRC_DIR="${VPNHIDE_SRC:-$(cd "$(dirname "$0")/../src/vpnhide" && pwd)}"
 
 # Normalize KMI to canonical GKI patch profile supported by in-tree VPNHide
 case "$KMI" in

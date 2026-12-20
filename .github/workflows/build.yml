@@ -12,8 +12,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 on:
   workflow_call:
@@ -107,12 +106,13 @@ jobs:
   build-kernel:
     name: "${{ inputs.kernel_version }}.${{ inputs.sub_level }}-${{ inputs.android_version }}-${{ inputs.os_patch_level }}-${{ inputs.ksu_variant }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
 
     # ==================== 环境变量配置 ====================
     # ccache 配置用于加速重复编译
     env:
       CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      GKI_61238: ${{ inputs.android_version == 'android16' && inputs.kernel_version == '6.12' && inputs.sub_level == '38' && inputs.os_patch_level == '2025-09' }}
       CCACHE_NOHASHDIR: "true"
       CCACHE_HARDLINK: "true"
 
@@ -163,6 +163,18 @@ jobs:
       # ==================== Checkout Repository ====================
       - name: Checkout Repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Select the Android 16 6.12.38 lock and preserve original defconfig
+        if: env.GKI_61238 == 'true'
+        run: |
+          cp config/upstream-lock-6.12.38.json config/upstream-lock.json
+          echo "PROFILE=$GITHUB_WORKSPACE/build-helpers/6.12.38" >> "$GITHUB_ENV"
+          echo "LOCK=$GITHUB_WORKSPACE/config/upstream-lock.json" >> "$GITHUB_ENV"
+          echo "VPNHIDE_SRC=$GITHUB_WORKSPACE/locked/vpnhide" >> "$GITHUB_ENV"
+          echo "NOMOUNT_SRC=$GITHUB_WORKSPACE/locked/nomount/kernel/src" >> "$GITHUB_ENV"
+          mkdir -p locked build-evidence
 
       # ==================== Initialize Build Environment ====================
       - name: Initialize Build Environment
@@ -228,6 +240,7 @@ jobs:
 
       # ==================== Cache Toolchain ====================
       - name: Cache Toolchain
+        if: env.GKI_61238 != 'true'
         id: cache-toolchain
         uses: actions/cache@v5
         with:
@@ -238,7 +251,7 @@ jobs:
 
       # ==================== Download Toolchain ====================
       - name: Download Toolchain
-        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        if: env.GKI_61238 != 'true' && steps.cache-toolchain.outputs.cache-hit != 'true'
         run: |
           AOSP_MIRROR=https://android.googlesource.com
           BRANCH=main-kernel-build-2024
@@ -247,6 +260,7 @@ jobs:
 
       # ==================== Generate Signing Key ====================
       - name: Generate Signing Key
+        if: env.GKI_61238 != 'true'
         run: |
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 > $BOOT_SIGN_KEY_PATH
 
@@ -271,7 +285,7 @@ jobs:
 
           echo "克隆 SUSFS (分支: $SUSFS_BRANCH)..."
           # BakaSU/ReSukiSU 使用 simonpunk 的原版 SUSFS
-          if [ "$SUSFS_BRANCH" = "gki-android12-5.10" ]; then
+          if [ "$SUSFS_BRANCH" = "gki-android12-5.10" ] || [ "$GKI_61238" = true ]; then
             bash "$GITHUB_WORKSPACE/build-helpers/checkout-locked-dependency.sh" susfs susfs4ksu
           else
             git clone https://gitlab.com/simonpunk/susfs4ksu.git -b "$SUSFS_BRANCH"
@@ -309,17 +323,35 @@ jobs:
           bash "$GITHUB_WORKSPACE/build-helpers/checkout-locked-dependency.sh" sukisu_patches SukiSU_patch
           echo "使用当前仓库补丁目录: $ZZH_PATCHES"
           bash "$GITHUB_WORKSPACE/build-helpers/checkout-locked-dependency.sh" action_build Action-Build
+          if [ "$GKI_61238" = true ]; then
+            bash build-helpers/checkout-locked-dependency.sh nomount locked/nomount
+            bash build-helpers/checkout-locked-dependency.sh vpnhide locked/vpnhide
+            curl -fLsS --retry 4 "https://raw.githubusercontent.com/google/bbr/$(jq -r .bbr3.commit "$LOCK")/net/ipv4/tcp_bbr3.c" -o locked/tcp_bbr3.c
+            echo "$(jq -r .bbr3.sha256 "$LOCK")  locked/tcp_bbr3.c" | sha256sum -c -
+          fi
 
       # ==================== Sync Android Kernel Source ====================
       - name: Sync Android Kernel Source
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           # Clone GCC toolchain (for 5.x kernels)
-          git clone https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-gnu-6.4.1.git gcc
+          if [ "$GKI_61238" != true ]; then
+            git clone https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-gnu-6.4.1.git gcc
+          fi
 
           FORMATTED_BRANCH="${{ inputs.android_version }}-${{ inputs.kernel_version }}-${{ inputs.os_patch_level }}"
           echo "Initializing repo, branch: common-${FORMATTED_BRANCH}"
 
+          if [ "$GKI_61238" = true ]; then
+            "$REPO" init --depth=1 -u https://android.googlesource.com/kernel/manifest -b "common-${FORMATTED_BRANCH}" --no-use-superproject
+            test "$(git -C .repo/manifests rev-parse HEAD)" = "$(jq -r .manifest.commit "$LOCK")"
+            "$REPO" sync -c -j4 --no-tags --no-clone-bundle --retry-fetches=3
+            test "$(git -C common rev-parse HEAD)" = "$(jq -r .kernel.commit "$LOCK")"
+            grep -qx 'SUBLEVEL = 38' common/Makefile
+            "$REPO" manifest -r -o "$GITHUB_WORKSPACE/build-evidence/manifest.xml"
+            cp "$DEFCONFIG" "$DEFCONFIG.orig"
+            exit 0
+          fi
           $REPO init --depth=1 -u https://android.googlesource.com/kernel/manifest -b common-${FORMATTED_BRANCH} --repo-rev=v2.16
 
           # Check for deprecated branches
@@ -452,7 +484,12 @@ jobs:
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           echo "Integrating BakaSU (Variant: ${{ inputs.ksu_variant }})..."
-          curl -fLSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/d5e9e025b8b49155f8014684d64c91742b465f65/kernel/setup.sh" -o setup.sh
+          SETUP_REV=d5e9e025b8b49155f8014684d64c91742b465f65
+          if [ "$GKI_61238" = true ]; then
+            SETUP_REV=$(jq -r .bakasu.commit "$LOCK")
+            test "$BRANCH" = "$SETUP_REV"
+          fi
+          curl -fLSs --retry 4 "https://raw.githubusercontent.com/Baka-SU/BakaSU/$SETUP_REV/kernel/setup.sh" -o setup.sh
           echo "a2aa30891ea57592abe0e4fb871205a7fdafb0548644d4666a4dd9d30bfce8a4  setup.sh" | sha256sum -c -
           bash setup.sh "$BRANCH"
           rm -f setup.sh
@@ -594,6 +631,9 @@ jobs:
             fi
           fi
 
+          if [ "$GKI_61238" = true ]; then
+            python3 "$PROFILE/prepare.py" susfs
+          fi
           patch -p1 --batch < 50_add_susfs_in_gki-${{ inputs.android_version }}-${{ inputs.kernel_version }}.patch
 
           # 主补丁应用后还原临时上下文，避免无关源码差异保留到最终产物
@@ -1022,7 +1062,7 @@ jobs:
         if: inputs.add_nomount
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
-          bash "${{ github.workspace }}/build-helpers/inject-nomount.sh" "${{ github.workspace }}/src/nomount"
+          bash "$GITHUB_WORKSPACE/build-helpers/inject-nomount.sh" "${NOMOUNT_SRC:-$GITHUB_WORKSPACE/src/nomount}"
           grep -q '^CONFIG_NOMOUNT=y$' "$DEFCONFIG" || echo "CONFIG_NOMOUNT=y" >> "$DEFCONFIG"
           echo "CONFIG_NOMOUNT=y appended to $DEFCONFIG"
 
@@ -1051,6 +1091,7 @@ jobs:
 
       # ==================== Backup Original defconfig ====================
       - name: Backup Original defconfig
+        if: env.GKI_61238 != 'true'
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
       - name: Integrate Droidspaces Support
@@ -1240,6 +1281,10 @@ jobs:
         if: inputs.use_zram
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
+          if [ "$GKI_61238" = true ]; then
+            python3 "$PROFILE/prepare.py" zram
+            exit 0
+          fi
           echo "Upgrading LZ4..."
           rm -f lib/lz4/lz4_compress.c lib/lz4/lz4_decompress.c lib/lz4/lz4defs.h lib/lz4/lz4hc_compress.c
 
@@ -1323,6 +1368,12 @@ jobs:
         if: inputs.use_zram
         run: |
           CONFIG_FILE="$DEFCONFIG"
+
+          if [ "$GKI_61238" = true ]; then
+            sed -i '/^CONFIG_ZRAM=/d; /^CONFIG_ZRAM_BACKEND_/d' "$CONFIG_FILE"
+            cat "$PROFILE/zram.fragment" >> "$CONFIG_FILE"
+            exit 0
+          fi
 
           # 5.10 需要额外基础配置
           if [ "${{ inputs.kernel_version }}" = "5.10" ]; then
@@ -1486,6 +1537,13 @@ jobs:
       # ==================== Configure TCP BBR ====================
       - name: Configure TCP BBR
         run: |
+          if [ "$GKI_61238" = true ]; then
+            cd "$KERNEL_ROOT/common"
+            cp "$GITHUB_WORKSPACE/locked/tcp_bbr3.c" net/ipv4/tcp_bbr3.c
+            python3 "$PROFILE/prepare.py" bbr
+            cat "$PROFILE/bbr.fragment" >> "$DEFCONFIG"
+            exit 0
+          fi
           sed -i 's/CONFIG_DEFAULT_CUBIC=y/CONFIG_DEFAULT_CUBIC=n/' "$DEFCONFIG" 2>/dev/null || true
           sed -i 's/CONFIG_DEFAULT_TCP_CONG="cubic"/CONFIG_DEFAULT_TCP_CONG="bbr"/' "$DEFCONFIG" 2>/dev/null || true
 
@@ -1539,6 +1597,10 @@ jobs:
             sed -i "/stable_scmversion_cmd/s/-maybe-dirty//g" ./build/kernel/kleaf/impl/stamp.bzl
           fi
 
+          # Use the Android manifest's own release and build identity.
+          if [ "$GKI_61238" = true ]; then
+            exit 0
+          fi
           # 配置内核名称
           if [ -n "${{ inputs.version }}" ]; then
             bash "$GITHUB_WORKSPACE/build-helpers/spoof-kernel-version.sh" "$KERNEL_ROOT/common" "${{ inputs.version }}"
@@ -1584,6 +1646,9 @@ jobs:
           echo "KBUILD_BUILD_TIMESTAMP=$DATESTR" >> "$GITHUB_ENV"
           echo "KBUILD_BUILD_VERSION=1" >> "$GITHUB_ENV"
 
+          if [ "$GKI_61238" = true ]; then
+            exit 0
+          fi
           # 统一处理 mkcompile_h 补丁
           f="$KERNEL_ROOT/common/scripts/mkcompile_h"
           if [ -f "$f" ]; then
@@ -1609,7 +1674,7 @@ jobs:
       - name: Compile Kernel
         uses: nick-fields/retry@v4
         with:
-          timeout_minutes: 30
+          timeout_minutes: 65
           max_attempts: 3
           retry_on: timeout
           command: |
@@ -1636,7 +1701,15 @@ jobs:
               # 6.1+ 内核使用 Bazel 构建
               # 提取 gki_defconfig 修改到 fragment，避免 bazel trim 检查失败
               FRAG="common/arch/arm64/configs/ksu.fragment"
-              diff "$DEFCONFIG.orig" "$DEFCONFIG" | grep '^>' | sed 's/^> //; s/^[[:space:]]*//' | grep -v '=n$' > "$FRAG" || true
+              if [ "$GKI_61238" = true ]; then
+                if [ ! -s "$FRAG" ]; then
+                  awk 'NR==FNR {original[$0]; next} /^CONFIG_.*=/ && !($0 in original) && !seen[$0]++' "$DEFCONFIG.orig" "$DEFCONFIG" > "$FRAG"
+                fi
+                test -s "$FRAG"
+                cp "$FRAG" "$GITHUB_WORKSPACE/build-evidence/ksu.fragment"
+              else
+                diff "$DEFCONFIG.orig" "$DEFCONFIG" | grep '^>' | sed 's/^> //; s/^[[:space:]]*//' | grep -v '=n$' > "$FRAG" || true
+              fi
               cp "$DEFCONFIG.orig" "$DEFCONFIG"
               echo "=== KSU Fragment 内容 ==="
               cat "$FRAG"
@@ -1684,8 +1757,19 @@ jobs:
             "$KERNEL_ROOT/out/${{ inputs.android_version }}-${{ inputs.kernel_version }}/dist/Image" \
             "$GITHUB_WORKSPACE/build-evidence"
 
+      - name: Verify Android 16 6.12.38 Image and pinned components
+        if: env.GKI_61238 == 'true'
+        env:
+          VERIFY_SUSFS: ${{ inputs.enable_susfs }}
+          VERIFY_NOMOUNT: ${{ inputs.add_nomount }}
+          VERIFY_VPNHIDE: ${{ inputs.add_vpnhide }}
+          VERIFY_BBG: ${{ inputs.use_bbg }}
+          VERIFY_ZRAM: ${{ inputs.use_zram }}
+        run: |
+          python3 "$PROFILE/verify.py" "$KERNEL_ROOT" "$GITHUB_WORKSPACE/build-evidence"
+
       - name: Upload Verified Build Configuration
-        if: inputs.kernel_version == '5.10' || inputs.kernel_version == '5.15'
+        if: inputs.kernel_version == '5.10' || inputs.kernel_version == '5.15' || env.GKI_61238 == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: ${{ inputs.ksu_variant }}_kernel-${{ env.CONFIG }}-BuildEvidence
