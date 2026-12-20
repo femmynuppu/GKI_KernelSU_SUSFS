@@ -38,6 +38,15 @@ def decode_image(data):
     return release.decode(), banner.decode(), config.decode()
 
 
+KMI_REQUIRED = [
+    "CONFIG_MODULES=y", "CONFIG_MODVERSIONS=y", "CONFIG_EXTENDED_MODVERSIONS=y",
+    "CONFIG_MODULE_SIG=y", "CONFIG_MODULE_SIG_ALL=y", "# CONFIG_MODULE_FORCE_LOAD is not set",
+    "CONFIG_ANDROID_KABI_RESERVE=y", "CONFIG_CFI_CLANG=y", "CONFIG_RUST=y",
+    "CONFIG_LTO_NONE=y", "CONFIG_RFKILL=m", "CONFIG_BT=m", "CONFIG_NFC=m",
+    "# CONFIG_TRIM_UNUSED_KSYMS is not set",
+]
+
+
 def verify_config(config):
     lines = set(config.splitlines())
     required = ["CONFIG_ARM64=y", "CONFIG_ARM64_4K_PAGES=y", "CONFIG_KSU=y",
@@ -51,6 +60,12 @@ def verify_config(config):
     for key, values in options.items():
         if os.environ["VERIFY_" + key] == "true":
             required += values
+    required.extend(KMI_REQUIRED)
+    check(not any(key in lines for key in ["CONFIG_TRIM_UNUSED_KSYMS=y", "CONFIG_MODULE_SIG_PROTECT=y",
+                                          "CONFIG_MODULE_FORCE_LOAD=y", "CONFIG_CFI_PERMISSIVE=y"]),
+          "unexpected KMI export policy, forced loading or permissive CFI")
+    check(not re.search(r'^CONFIG_MODULE_SIG_PROTECT_LIST=".+"$', config, re.M),
+          "unexpected nonempty protected module names list")
     missing = sorted(set(required) - lines)
     check(not missing, "missing Image options: " + ", ".join(missing))
     if os.environ["VERIFY_BBG"] == "true":
@@ -67,6 +82,13 @@ def verify(root, out):
     image = (root / "bazel-bin/common/kernel_aarch64/Image").read_bytes()
     release, banner, config = decode_image(image)
     print(banner, flush=True)
+    check(release.startswith("6.12.38-android16-5-") and release.endswith("-4k"), "unexpected KMI or page size")
+    check(b"GKI radio KMI: " in image, "radio KMI adapter missing from Image")
+    profile = json.loads((out / "kmi-profile.json").read_text())
+    for name, expected in profile["loader_sha256"].items():
+        check(digest((common / "kernel/module" / name).read_bytes()) == expected, f"loader drift: {name}")
+    check(profile["loader_sha256"]["signing.c"] == profile["stock_signing_sha256"],
+          "stock signing code changed")
     required = verify_config(config)
     sources = {
         "kernel": common, "manifest": root / ".repo/manifests", "bakasu": root / "KernelSU",

@@ -21,7 +21,8 @@ CORE = (AK3 / "tools/ak3-core.sh").read_text()
 
 
 class InstallerTests(unittest.TestCase):
-    def simulate(self, suffix="", slot="", init_boot=False, missing=False):
+    def simulate(self, suffix="", slot="", init_boot=False, missing=False,
+                 release="5.10.236-test"):
         with tempfile.TemporaryDirectory(prefix="ak3-installer-") as temp:
             root = Path(temp)
             (root / "tools").mkdir()
@@ -33,7 +34,7 @@ class InstallerTests(unittest.TestCase):
                 os.symlink("/dev/fd" if sys.platform == "darwin" else "/proc/self/fd", root / "proc/self/fd")
             (root / "proc/cmdline").write_text("")
             (root / "proc/mtd").write_text("")
-            (root / "proc/version").write_text("Linux version 5.10.236-test (host)\n")
+            (root / "proc/version").write_text(f"Linux version {release} (host)\n")
             target_suffix = suffix or ("_" + slot if slot else "")
             if not missing:
                 name = "boot" + target_suffix
@@ -82,6 +83,16 @@ getprop() {
         self.assertIn(f"TEST_{first}:{target}", result.stdout)
         self.assertIn(f"TEST_{last}:{target}", result.stdout)
         self.assertNotIn("Unable to determine", result.stdout)
+
+    def test_android16_kernel(self):
+        self.assert_boot_selected(*self.simulate(suffix="_a", init_boot=True,
+                                                 release="6.12.38-android16-5-g501f58f107ab-4k"), split=True)
+
+    def test_unsupported_kernel_rejected(self):
+        result, _ = self.simulate(suffix="_a", release="4.19.300-test")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Non-GKI device", result.stdout)
+        self.assertNotIn("TEST_", result.stdout)
 
     def test_active_slot_a(self):
         self.assert_boot_selected(*self.simulate(suffix="_a"))

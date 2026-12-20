@@ -176,6 +176,8 @@ jobs:
           echo "NOMOUNT_SRC=$GITHUB_WORKSPACE/locked/nomount/kernel/src" >> "$GITHUB_ENV"
           mkdir -p locked build-evidence
           python3 -B build-helpers/6.12.38/test-verify.py
+          echo "RADIO_MODULES=$GITHUB_WORKSPACE/locked/radio-6.12.38" >> "$GITHUB_ENV"
+          echo "KMI_SUFFIX=-KMI-Bypass" >> "$GITHUB_ENV"
 
       # ==================== Initialize Build Environment ====================
       - name: Initialize Build Environment
@@ -330,6 +332,10 @@ jobs:
             curl -fLsS --retry 4 "https://raw.githubusercontent.com/google/bbr/$(jq -r .bbr3.commit "$LOCK")/net/ipv4/tcp_bbr3.c" -o locked/tcp_bbr3.c
             echo "$(jq -r .bbr3.sha256 "$LOCK")  locked/tcp_bbr3.c" | sha256sum -c -
           fi
+
+      - name: Verify 27 original Google radio modules for the Android 16 KMI 5 test
+        if: env.GKI_61238 == 'true'
+        run: python3 -B "$PROFILE/boot/radio.py" fetch "$RADIO_MODULES"
 
       # ==================== Sync Android Kernel Source ====================
       - name: Sync Android Kernel Source
@@ -486,12 +492,14 @@ jobs:
         run: |
           echo "Integrating BakaSU (Variant: ${{ inputs.ksu_variant }})..."
           SETUP_REV=d5e9e025b8b49155f8014684d64c91742b465f65
+          SETUP_SHA=a2aa30891ea57592abe0e4fb871205a7fdafb0548644d4666a4dd9d30bfce8a4
           if [ "$GKI_61238" = true ]; then
             SETUP_REV=$(jq -r .bakasu.commit "$LOCK")
+            SETUP_SHA=$(jq -r .bakasu.setup_sha256 "$LOCK")
             test "$BRANCH" = "$SETUP_REV"
           fi
           curl -fLSs --retry 4 "https://raw.githubusercontent.com/Baka-SU/BakaSU/$SETUP_REV/kernel/setup.sh" -o setup.sh
-          echo "a2aa30891ea57592abe0e4fb871205a7fdafb0548644d4666a4dd9d30bfce8a4  setup.sh" | sha256sum -c -
+          echo "$SETUP_SHA  setup.sh" | sha256sum -c -
           bash setup.sh "$BRANCH"
           rm -f setup.sh
 
@@ -1594,6 +1602,12 @@ jobs:
       - name: Configure Kernel Release Name
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
+          if [ "$GKI_61238" = true ]; then
+            # Keep the Android manifest's KMI, source revision and page size.
+            # Kleaf --notrim handles export compatibility for this target.
+            python3 -B "$PROFILE/boot/prepare-kmi.py" "$KERNEL_ROOT/common" "$RADIO_MODULES" "$GITHUB_WORKSPACE/build-evidence"
+            exit 0
+          fi
           if [ -f "build/build.sh" ]; then
             sed -i 's/-dirty//' ./common/scripts/setlocalversion
           else
@@ -1604,10 +1618,6 @@ jobs:
             sed -i "/stable_scmversion_cmd/s/-maybe-dirty//g" ./build/kernel/kleaf/impl/stamp.bzl
           fi
 
-          # Use the Android manifest's own release and build identity.
-          if [ "$GKI_61238" = true ]; then
-            exit 0
-          fi
           # 配置内核名称
           if [ -n "${{ inputs.version }}" ]; then
             bash "$GITHUB_WORKSPACE/build-helpers/spoof-kernel-version.sh" "$KERNEL_ROOT/common" "${{ inputs.version }}"
@@ -1696,9 +1706,11 @@ jobs:
             set -ex
             cd "$KERNEL_ROOT"
 
-            sed -i 's/BUILD_SYSTEM_DLKM=1/BUILD_SYSTEM_DLKM=0/' ./common/build.config.gki.aarch64
-            sed -i '/MODULES_ORDER=android\/gki_aarch64_modules/d' ./common/build.config.gki.aarch64
-            sed -i '/KMI_SYMBOL_LIST_STRICT_MODE/d' ./common/build.config.gki.aarch64
+            if [ "$GKI_61238" != true ]; then
+              sed -i 's/BUILD_SYSTEM_DLKM=1/BUILD_SYSTEM_DLKM=0/' ./common/build.config.gki.aarch64
+              sed -i '/MODULES_ORDER=android\/gki_aarch64_modules/d' ./common/build.config.gki.aarch64
+              sed -i '/KMI_SYMBOL_LIST_STRICT_MODE/d' ./common/build.config.gki.aarch64
+            fi
 
             if [ -f "build/build.sh" ]; then
               # 5.x 内核使用传统构建脚本
@@ -1731,11 +1743,11 @@ jobs:
               if [ "${{ inputs.kernel_version }}" = "6.12" ]; then
                 LTO_FLAG="--lto=none"
               fi
-              STAMP_FLAG=""
+              PROFILE_FLAGS=""
               if [ "$GKI_61238" = true ]; then
-                STAMP_FLAG="--config=stamp"
+                PROFILE_FLAGS="--config=stamp --notrim --nokmi_symbol_list_strict_mode"
               fi
-              tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $STAMP_FLAG $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
+              tools/bazel build --disk_cache=/home/runner/.cache/bazel --config=fast $PROFILE_FLAGS $LTO_FLAG $FRAG_FLAG //common:kernel_aarch64_dist || exit 1
               strings ./bazel-bin/common/kernel_aarch64/Image | grep 'Linux version'
             fi
 
@@ -1777,22 +1789,31 @@ jobs:
           VERIFY_BBG: ${{ inputs.use_bbg }}
           VERIFY_ZRAM: ${{ inputs.use_zram }}
         run: |
-          python3 "$PROFILE/verify.py" "$KERNEL_ROOT" "$GITHUB_WORKSPACE/build-evidence"
+          python3 -B "$PROFILE/verify.py" "$KERNEL_ROOT" "$GITHUB_WORKSPACE/build-evidence"
+          evidence="$GITHUB_WORKSPACE/build-evidence"
+          cp "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Module.symvers" "$evidence/Module.symvers"
+          python3 -B "$PROFILE/boot/radio.py" compare "$RADIO_MODULES" "$evidence/Module.symvers" "$evidence/kmi-comparison.json"
 
-      - name: Boot the complete 6.12.38 profile in an isolated ARM64 guest
-        if: env.GKI_61238 == 'true' && inputs.use_bbg && inputs.use_zram && inputs.add_nomount && inputs.add_vpnhide && inputs.enable_susfs
+      - name: Test unmodified Wi-Fi, Bluetooth and NFC modules under ARM64 QEMU
+        if: env.GKI_61238 == 'true'
         run: |
           sudo apt-get install -y --no-install-recommends qemu-system-arm golang-go
           export PATH="/usr/bin:$PATH"
           qemu-system-aarch64 --version
           go version
-          python3 "$PROFILE/boot/smoke.py" "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Image" "$GITHUB_WORKSPACE/build-evidence/qemu.log"
+          python3 -B "$PROFILE/boot/smoke.py" "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Image" "$GITHUB_WORKSPACE/build-evidence/radio-qemu.log" "$RADIO_MODULES"
+
+      - name: Boot the complete 6.12.38 profile in an isolated ARM64 guest
+        if: env.GKI_61238 == 'true' && inputs.use_bbg && inputs.use_zram && inputs.add_nomount && inputs.add_vpnhide && inputs.enable_susfs
+        run: |
+          export PATH="/usr/bin:$PATH"
+          python3 -B "$PROFILE/boot/smoke.py" "$KERNEL_ROOT/bazel-bin/common/kernel_aarch64/Image" "$GITHUB_WORKSPACE/build-evidence/qemu.log"
 
       - name: Upload Verified Build Configuration
         if: inputs.kernel_version == '5.10' || inputs.kernel_version == '5.15' || env.GKI_61238 == 'true'
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ inputs.ksu_variant }}_kernel-${{ env.CONFIG }}-BuildEvidence
+          name: ${{ inputs.ksu_variant }}_kernel-${{ env.CONFIG }}${{ env.KMI_SUFFIX }}-BuildEvidence
           path: build-evidence/
           if-no-files-found: error
 
@@ -1822,6 +1843,11 @@ jobs:
           cd $ANYKERNEL3
           ZIP_NAME="${{ inputs.android_version }}-${{ inputs.kernel_version }}.${{ inputs.sub_level }}-${{ inputs.os_patch_level }}-AnyKernel3.zip"
           mv ../Image ./Image
+          if [ "$GKI_61238" = true ]; then
+            expected=$(jq -r .image_sha256 "$GITHUB_WORKSPACE/build-evidence/build.json")
+            echo "$expected  Image" | sha256sum -c -
+            python3 -B "$GITHUB_WORKSPACE/build-helpers/test-anykernel-installer.py" "$PWD"
+          fi
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
 
       # ==================== Collect Patch Rejects ====================
@@ -1858,7 +1884,7 @@ jobs:
       - name: Upload Kernel Artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ inputs.ksu_variant }}_kernel-${{ env.CONFIG }}-AnyKernel3
+          name: ${{ inputs.ksu_variant }}_kernel-${{ env.CONFIG }}${{ env.KMI_SUFFIX }}-AnyKernel3
           path: ${{ env.ANYKERNEL3 }}/
           if-no-files-found: error
           compression-level: 0

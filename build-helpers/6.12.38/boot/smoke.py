@@ -10,8 +10,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+import radio
 
-def initramfs(binary):
+
+def initramfs(binary, modules=None):
     """Write a newc initramfs without privileged host device nodes."""
     archive = bytearray()
 
@@ -29,22 +31,29 @@ def initramfs(binary):
     for name, major, minor in (("console", 5, 1), ("null", 1, 3), ("ttyAMA0", 204, 64),
                                ("urandom", 1, 9)):
         add("dev/" + name, stat.S_IFCHR | 0o600, device=(major, minor))
+    if modules:
+        names = radio.read_modules(modules)
+        add("modules", stat.S_IFDIR | 0o755)
+        add("load-order", stat.S_IFREG | 0o444, "\n".join(Path(n).stem for n in names).encode())
+        for name in names:
+            add("modules/" + name, stat.S_IFREG | 0o444, (modules / name).read_bytes())
     add("init", stat.S_IFREG | 0o755, binary)
     add("TRAILER!!!", 0)
     archive.extend(b"\0" * (-len(archive) % 512))
     return archive
 
 
-def boot(image, log):
+def boot(image, log, modules=None):
     image = image.resolve()
     with TemporaryDirectory() as tmp:
         init = Path(tmp) / "init"
         archive = Path(tmp) / "ram.cpio"
+        src = Path(__file__).resolve().parent / ("radio/init.go" if modules else "init.go")
         env = dict(os.environ, GOOS="linux", GOARCH="arm64", CGO_ENABLED="0", GOTOOLCHAIN="local")
         subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w",
-                        "-o", init, Path(__file__).resolve().with_name("init.go")],
+                        "-o", init, src],
                        cwd=tmp, env=env, check=True)
-        archive.write_bytes(initramfs(init.read_bytes()))
+        archive.write_bytes(initramfs(init.read_bytes(), modules))
         cmd = ["qemu-system-aarch64", "-no-user-config", "-nodefaults",
                "-machine", "virt,gic-version=3", "-cpu", "max", "-accel", "tcg,thread=multi",
                "-m", "1536", "-smp", "2", "-display", "none", "-monitor", "none",
@@ -64,6 +73,18 @@ def boot(image, log):
     print(text)
     bad = re.search(r"call trace:|kernel panic|\bBUG: |WARNING: CPU:|GKI-CHECK FAIL|Oops:|"
                     r"Unhandled fault|Unable to handle kernel|out of LSM static calls", text, re.I)
+    if modules:
+        expected = [Path(m["file"]).stem for m in radio.SPEC["modules"]]
+        loaded = re.findall(r"^GKI-RADIO LOADED (\S+)", text, re.M)
+        problem = re.search(r"GKI-RADIO FAIL|exports protected symbol|Unknown symbol|"
+                            r"disagrees about version|version magic .* should be", text, re.I)
+        markers = ["GKI-RADIO FINISH success=true", "SOCKET 31 OK", "SOCKET 39 OK",
+                   "WIFI wlan0 up/down OK", "WIFI wlan1 up/down OK"]
+        if result or bad or problem or loaded != expected or any(m not in text for m in markers):
+            raise SystemExit(f"radio test failed: {len(loaded)}/{len(expected)} loaded, "
+                             f"QEMU exit {result}, diagnostic {bad or problem}")
+        print(f"PASS: {len(loaded)} reference modules, simulated WLAN, Bluetooth and NFC sockets")
+        return
     if result or bad or "GKI-CHECK FINISH success=true" not in text:
         raise SystemExit(f"boot verification failed, QEMU exit {result}, diagnostic {bad}")
     if "Key type nomount registered" not in text:
