@@ -30,7 +30,7 @@ class TestImage(unittest.TestCase):
         self.assertEqual(banner.encode(), self.banner)
         self.assertEqual(release, "6.12.38-android16-5-4k")
         self.assertEqual(cfg, self.config)
-        self.assertEqual(len(verify.verify_config(cfg)), 31)
+        self.assertEqual(len(verify.verify_config(cfg)), 34)
 
     def test_missing_requirement(self):
         for line in verify.verify_config(self.config):
