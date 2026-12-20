@@ -34,6 +34,10 @@ cat > include/compat.h <<'C'
 typedef int local_lock_t;
 typedef int32_t s32;
 struct hlist_node { int placeholder; };
+/* Match the existing Linux mm_types.h declaration to catch collisions. */
+struct page;
+struct encoded_page;
+struct encoded_page *encode_page(struct page *, unsigned long);
 static inline void *vzalloc(size_t n) {return calloc(n,1);}
 static inline void vfree(void *p) {free(p);}
 C
