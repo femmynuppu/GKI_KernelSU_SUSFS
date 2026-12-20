@@ -75,6 +75,11 @@ def zram():
                 shutil.copyfile(file, directory / file.name)
     for file in ("lz4k.h", "lz4k_compress.c", "lz4k_decompress.c"):
         shutil.copyfile(vendor / "lz4k_oplus" / file, directory / file)
+    # The codecs expand short-distance matches with fixed-width copies.
+    # Their ranges can overlap, which is undefined for __builtin_memcpy.
+    for header in ("lz4k_private.h", "lz4kd_private.h", "lz4k.h"):
+        path = directory / header
+        path.write_text(replace_once(path.read_text(), "__builtin_memcpy(", "__builtin_memmove("))
     template = (HERE / "backend_lz4k.c.in").read_text()
     for name in ("lz4k", "lz4kd", "lz4k_oplus"):
         oplus = name == "lz4k_oplus"

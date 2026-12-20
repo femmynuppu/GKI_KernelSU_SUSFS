@@ -166,7 +166,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select the Android 16 6.12.38 lock and preserve original defconfig
+      - name: Select the Android 16 6.12.38 lock
         if: env.GKI_61238 == 'true'
         run: |
           cp config/upstream-lock-6.12.38.json config/upstream-lock.json
@@ -175,6 +175,7 @@ jobs:
           echo "VPNHIDE_SRC=$GITHUB_WORKSPACE/locked/vpnhide" >> "$GITHUB_ENV"
           echo "NOMOUNT_SRC=$GITHUB_WORKSPACE/locked/nomount/kernel/src" >> "$GITHUB_ENV"
           mkdir -p locked build-evidence
+          python3 -B build-helpers/6.12.38/test-verify.py
 
       # ==================== Initialize Build Environment ====================
       - name: Initialize Build Environment
@@ -1057,7 +1058,7 @@ jobs:
           fi
 
       # ==================== Inject NoMount VFS ====================
-      # NoMount v2.3.1, vendored from the successful upstream run in config/upstream-lock.json.
+      # Use the pinned source checkout when this profile specifies one.
       - name: Inject NoMount VFS Hooks
         if: inputs.add_nomount
         working-directory: ${{ env.KERNEL_ROOT }}/common
@@ -1283,6 +1284,8 @@ jobs:
         run: |
           if [ "$GKI_61238" = true ]; then
             python3 "$PROFILE/prepare.py" zram
+            set -o pipefail
+            bash "$PROFILE/test-zram.sh" "$PWD" | tee "$GITHUB_WORKSPACE/build-evidence/zram-test.txt"
             exit 0
           fi
           echo "Upgrading LZ4..."
