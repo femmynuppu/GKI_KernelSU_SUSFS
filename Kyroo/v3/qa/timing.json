@@ -1,0 +1,509 @@
+{
+  "environment": "Chromium 160.0.8195.19 darwin arm64, bridge simulated, scheduled write callback 25 ms, 390 x 844",
+  "runs": [
+    {
+      "name": "Alpha 11",
+      "sha256": "3f105c5734daa6b5553dc62bd147cd430d80e5a359e9edd3591756ade2f5f253",
+      "rows": [
+        {
+          "delay": 0,
+          "run": 1,
+          "uiMs": 0.3,
+          "sentMs": 0.4,
+          "confirmedMs": 26.8,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 0,
+          "run": 2,
+          "uiMs": 0.2,
+          "sentMs": 0.2,
+          "confirmedMs": 26.9,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 0,
+          "run": 3,
+          "uiMs": 0.2,
+          "sentMs": 0.2,
+          "confirmedMs": 26.4,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 0,
+          "run": 4,
+          "uiMs": 0.2,
+          "sentMs": 0.2,
+          "confirmedMs": 26.5,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 0,
+          "run": 5,
+          "uiMs": 0.1,
+          "sentMs": 0.1,
+          "confirmedMs": 27,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 250,
+          "run": 1,
+          "uiMs": 0.4,
+          "sentMs": 253.5,
+          "confirmedMs": 280,
+          "releasedMs": 252.4,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 250,
+          "run": 2,
+          "uiMs": 0.5,
+          "sentMs": 252.8,
+          "confirmedMs": 279.9,
+          "releasedMs": 252.1,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 250,
+          "run": 3,
+          "uiMs": 0.6,
+          "sentMs": 252.6,
+          "confirmedMs": 279,
+          "releasedMs": 252.2,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 250,
+          "run": 4,
+          "uiMs": 0.7,
+          "sentMs": 252.5,
+          "confirmedMs": 278.8,
+          "releasedMs": 251.9,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 250,
+          "run": 5,
+          "uiMs": 0.6,
+          "sentMs": 252.6,
+          "confirmedMs": 278.8,
+          "releasedMs": 252,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 800,
+          "run": 1,
+          "uiMs": 0.9,
+          "sentMs": 803.1,
+          "confirmedMs": 829.2,
+          "releasedMs": 802.6,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 800,
+          "run": 2,
+          "uiMs": 1.1,
+          "sentMs": 803.6,
+          "confirmedMs": 830.1,
+          "releasedMs": 802.8,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 800,
+          "run": 3,
+          "uiMs": 0.6,
+          "sentMs": 802.5,
+          "confirmedMs": 828.7,
+          "releasedMs": 801.8,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 800,
+          "run": 4,
+          "uiMs": 0.2,
+          "sentMs": 801.8,
+          "confirmedMs": 828.6,
+          "releasedMs": 801.6,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        },
+        {
+          "delay": 800,
+          "run": 5,
+          "uiMs": 0.4,
+          "sentMs": 802.5,
+          "confirmedMs": 829.2,
+          "releasedMs": 801.7,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 1
+        }
+      ],
+      "medians": [
+        {
+          "delay": 0,
+          "ui": 0.2,
+          "sent": 0.2,
+          "confirmation": 26.8
+        },
+        {
+          "delay": 250,
+          "ui": 0.6,
+          "sent": 252.6,
+          "confirmation": 279
+        },
+        {
+          "delay": 800,
+          "ui": 0.6,
+          "sent": 802.5,
+          "confirmation": 829.2
+        }
+      ]
+    },
+    {
+      "name": "KYRO Modules",
+      "sha256": "46e5047ea5e0d501f9c6367dbd029be126c508320e77e5af68d72585cb08fc2b",
+      "rows": [
+        {
+          "delay": 0,
+          "run": 1,
+          "uiMs": 0.5,
+          "sentMs": 0.5,
+          "confirmedMs": 27.1,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 0,
+          "run": 2,
+          "uiMs": 0.3,
+          "sentMs": 0.4,
+          "confirmedMs": 26.5,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 0,
+          "run": 3,
+          "uiMs": 0.3,
+          "sentMs": 0.3,
+          "confirmedMs": 27.2,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 0,
+          "run": 4,
+          "uiMs": 0.4,
+          "sentMs": 0.4,
+          "confirmedMs": 26.8,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 0,
+          "run": 5,
+          "uiMs": 0.3,
+          "sentMs": 0.3,
+          "confirmedMs": 26.6,
+          "releasedMs": 0,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 250,
+          "run": 1,
+          "uiMs": 1.1,
+          "sentMs": 1.2,
+          "confirmedMs": 27.3,
+          "releasedMs": 252.8,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 250,
+          "run": 2,
+          "uiMs": 0.9,
+          "sentMs": 0.9,
+          "confirmedMs": 27.9,
+          "releasedMs": 252,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 250,
+          "run": 3,
+          "uiMs": 0.8,
+          "sentMs": 0.9,
+          "confirmedMs": 26.9,
+          "releasedMs": 252,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 250,
+          "run": 4,
+          "uiMs": 0.6,
+          "sentMs": 0.7,
+          "confirmedMs": 27.2,
+          "releasedMs": 251.4,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 250,
+          "run": 5,
+          "uiMs": 1.1,
+          "sentMs": 1.2,
+          "confirmedMs": 27.3,
+          "releasedMs": 252.9,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 800,
+          "run": 1,
+          "uiMs": 0.5,
+          "sentMs": 0.7,
+          "confirmedMs": 27.1,
+          "releasedMs": 801.3,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 800,
+          "run": 2,
+          "uiMs": 1.1,
+          "sentMs": 1.3,
+          "confirmedMs": 28,
+          "releasedMs": 803.1,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 800,
+          "run": 3,
+          "uiMs": 0.5,
+          "sentMs": 0.5,
+          "confirmedMs": 26.9,
+          "releasedMs": 801.7,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 800,
+          "run": 4,
+          "uiMs": 0.6,
+          "sentMs": 0.6,
+          "confirmedMs": 27.5,
+          "releasedMs": 802.1,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        },
+        {
+          "delay": 800,
+          "run": 5,
+          "uiMs": 1,
+          "sentMs": 1.1,
+          "confirmedMs": 27.2,
+          "releasedMs": 802.7,
+          "applied": true,
+          "saved": 1,
+          "writes": 1,
+          "concurrent": 2
+        }
+      ],
+      "medians": [
+        {
+          "delay": 0,
+          "ui": 0.3,
+          "sent": 0.4,
+          "confirmation": 26.8
+        },
+        {
+          "delay": 250,
+          "ui": 0.9,
+          "sent": 0.9,
+          "confirmation": 27.3
+        },
+        {
+          "delay": 800,
+          "ui": 0.6,
+          "sent": 0.7,
+          "confirmation": 27.2
+        }
+      ]
+    }
+  ],
+  "memory": [
+    {
+      "name": "Alpha 11",
+      "marks": [
+        {
+          "switches": 0,
+          "heapBytes": 1441348,
+          "embedderBytes": 1599936,
+          "backingStorageBytes": 157019,
+          "documents": 1,
+          "nodes": 1059,
+          "arrows": 1,
+          "live": 536
+        },
+        {
+          "switches": 50,
+          "heapBytes": 1446824,
+          "embedderBytes": 1601056,
+          "backingStorageBytes": 157029,
+          "documents": 1,
+          "nodes": 1059,
+          "arrows": 1,
+          "live": 536
+        },
+        {
+          "switches": 550,
+          "heapBytes": 1454920,
+          "embedderBytes": 1601312,
+          "backingStorageBytes": 157029,
+          "documents": 1,
+          "nodes": 1059,
+          "arrows": 1,
+          "live": 536
+        },
+        {
+          "switches": 2550,
+          "heapBytes": 1460708,
+          "embedderBytes": 1593456,
+          "backingStorageBytes": 157029,
+          "documents": 1,
+          "nodes": 1059,
+          "arrows": 1,
+          "live": 536
+        }
+      ]
+    },
+    {
+      "name": "KYRO Modules",
+      "marks": [
+        {
+          "switches": 0,
+          "heapBytes": 1454916,
+          "embedderBytes": 2128776,
+          "backingStorageBytes": 39265,
+          "documents": 1,
+          "nodes": 1396,
+          "arrows": 1,
+          "live": 692
+        },
+        {
+          "switches": 50,
+          "heapBytes": 1476524,
+          "embedderBytes": 2134376,
+          "backingStorageBytes": 39275,
+          "documents": 1,
+          "nodes": 1396,
+          "arrows": 1,
+          "live": 692
+        },
+        {
+          "switches": 550,
+          "heapBytes": 1493964,
+          "embedderBytes": 2134400,
+          "backingStorageBytes": 39275,
+          "documents": 1,
+          "nodes": 1396,
+          "arrows": 1,
+          "live": 692
+        },
+        {
+          "switches": 2550,
+          "heapBytes": 1496572,
+          "embedderBytes": 2134552,
+          "backingStorageBytes": 39275,
+          "documents": 1,
+          "nodes": 1396,
+          "arrows": 1,
+          "live": 692
+        }
+      ]
+    }
+  ]
+}

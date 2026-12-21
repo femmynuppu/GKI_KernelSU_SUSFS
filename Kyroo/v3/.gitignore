@@ -1,0 +1,9 @@
+/engine/target/
+/release/
+/module/bin/kyro
+/node_modules/
+*.tmp
+*.log
+__pycache__/
+*.pyc
+.DS_Store

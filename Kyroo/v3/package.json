@@ -1,0 +1,16 @@
+{
+  "name": "kyro-modules",
+  "version": "3.0.0-alpha.1",
+  "private": true,
+  "description": "Build and simulate the local KernelSU WebUI for Xiaomi 13T",
+  "scripts": {
+    "build": "sh ui/build.sh",
+    "test": "sh tests/verify.sh",
+    "preview": "node tests/lab.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,6 @@
+id=kyroo_13t
+name=KYRO Modules
+version=v3.0.0-alpha.1
+versionCode=30001
+author=femmynuppu & KYRO contributors
+description=Profil game, layar, CPU, GPU dan ZRAM untuk Xiaomi 13T. Pantau perangkat lewat WebUI KernelSU tanpa APK tambahan.

@@ -1,0 +1,91 @@
+Packaged Rust executable 4d66890f37992c72405b95335f7cd097c5af9eb14e93557f229290398127911b
+VM 1
+KYRO guest aarch64 6.18.69-0-virt
+KYRO Modules · Buka WebUI setelah ponsel menyala kembali.
+Cek konflik modul sebelum mengubah profil. ZRAM memerlukan konfirmasi.
+KYRO Modules 3.0.0-alpha.1
+4d66890f37992c72405b95335f7cd097c5af9eb14e93557f229290398127911b  /data/adb/modules/kyroo_13t/bin/kyro
+KYRO RSS idle
+ROLE watch RSS_KiB 684 Anon_KiB 32 Threads 1
+KYRO RSS live
+ROLE stream RSS_KiB 748 Anon_KiB 32 Threads 1
+ROLE watch RSS_KiB 684 Anon_KiB 32 Threads 1
+KYRO RSS record
+ROLE session RSS_KiB 680 Anon_KiB 28 Threads 1
+ROLE watch RSS_KiB 684 Anon_KiB 32 Threads 1
+KYRO RSS after
+ROLE watch RSS_KiB 684 Anon_KiB 32 Threads 1
+KYRO RSS end
+KYRO ARM64 PASS
+VM 2
+KYRO guest aarch64 6.18.69-0-virt
+KYRO Modules · Buka WebUI setelah ponsel menyala kembali.
+Cek konflik modul sebelum mengubah profil. ZRAM memerlukan konfirmasi.
+KYRO Modules 3.0.0-alpha.1
+4d66890f37992c72405b95335f7cd097c5af9eb14e93557f229290398127911b  /data/adb/modules/kyroo_13t/bin/kyro
+KYRO RSS idle
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS live
+ROLE stream RSS_KiB 752 Anon_KiB 36 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS record
+ROLE session RSS_KiB 680 Anon_KiB 28 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS after
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS end
+KYRO ARM64 PASS
+VM 3
+KYRO guest aarch64 6.18.69-0-virt
+KYRO Modules · Buka WebUI setelah ponsel menyala kembali.
+Cek konflik modul sebelum mengubah profil. ZRAM memerlukan konfirmasi.
+KYRO Modules 3.0.0-alpha.1
+4d66890f37992c72405b95335f7cd097c5af9eb14e93557f229290398127911b  /data/adb/modules/kyroo_13t/bin/kyro
+KYRO RSS idle
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS live
+ROLE stream RSS_KiB 748 Anon_KiB 32 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS record
+ROLE session RSS_KiB 680 Anon_KiB 28 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS after
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS end
+KYRO ARM64 PASS
+VM 4
+KYRO guest aarch64 6.18.69-0-virt
+KYRO Modules · Buka WebUI setelah ponsel menyala kembali.
+Cek konflik modul sebelum mengubah profil. ZRAM memerlukan konfirmasi.
+KYRO Modules 3.0.0-alpha.1
+4d66890f37992c72405b95335f7cd097c5af9eb14e93557f229290398127911b  /data/adb/modules/kyroo_13t/bin/kyro
+KYRO RSS idle
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS live
+ROLE stream RSS_KiB 752 Anon_KiB 36 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS record
+ROLE session RSS_KiB 680 Anon_KiB 28 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS after
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS end
+KYRO ARM64 PASS
+VM 5
+KYRO guest aarch64 6.18.69-0-virt
+KYRO Modules · Buka WebUI setelah ponsel menyala kembali.
+Cek konflik modul sebelum mengubah profil. ZRAM memerlukan konfirmasi.
+KYRO Modules 3.0.0-alpha.1
+4d66890f37992c72405b95335f7cd097c5af9eb14e93557f229290398127911b  /data/adb/modules/kyroo_13t/bin/kyro
+KYRO RSS idle
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS live
+ROLE stream RSS_KiB 748 Anon_KiB 32 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS record
+ROLE session RSS_KiB 680 Anon_KiB 28 Threads 1
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS after
+ROLE watch RSS_KiB 688 Anon_KiB 36 Threads 1
+KYRO RSS end
+KYRO ARM64 PASS

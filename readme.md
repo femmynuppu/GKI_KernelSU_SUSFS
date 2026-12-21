@@ -39,7 +39,13 @@ Build targets, the workflow, and downloadable artifacts: [read in English](KERNE
 
 Target build, workflow, dan artefak yang bisa diunduh: [baca dalam bahasa Indonesia](KERNEL-BUILD-OVERVIEW.md#bahasa-indonesia).
 
-## KYRO Alpha 11 for Xiaomi 13T
+## KYRO Modules 3.0 Alpha 1 for Xiaomi 13T
+
+[KYRO Modules 3.0](Kyroo/v3/) is the current APK-free KernelSU WebUI module for Xiaomi 13T (aristotle). It combines the Rust telemetry core, reversible driver tuning, PerfMTK profile import, real-time CPU/GPU/RAM/ZRAM data, app profiles, refresh-rate targets and bilingual HyperOS-style UI. Install the KYRO Modules 3.0 ZIP from Kyroo/v3/release separately through KernelSU Manager. The offline preview in that folder uses clearly labelled simulated data.
+
+KYRO Modules 3.0 remains a prerelease. It has passed host and ARM64 Linux VM tests. Xiaomi 13T hardware behavior, game FPS, battery life and driver-specific controls remain unverified. Read the feature boundaries in Kyroo/v3/FEATURES.md and testing notes in Kyroo/v3/TESTING.md.
+
+### KYRO Alpha 11 archive
 
 [KYRO](Kyroo/v2/) is an optional KernelSU module for the Xiaomi 13T (`aristotle`). Its WebUI shows live RAM and ZRAM usage, battery temperature and the actual display refresh rate. Install the [KYRO module ZIP](Kyroo/v2/release/KYRO-13T-v2.0.0-alpha.11.zip) separately through KernelSU Manager. The kernel builds do not bundle it.
 
